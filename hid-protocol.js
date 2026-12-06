@@ -43,11 +43,10 @@ class K100HidController {
       throw new Error("WebHID is not supported in this browser. Use Chrome, Edge, or Brave.");
     }
 
-    // Request device matching Durgod K100 vendor interface (0xFF1B) or general VID/PID
+    // Strict filter for Durgod K100 MI_02 vendor collection (UsagePage 0xFF1B)
     const devices = await navigator.hid.requestDevice({
       filters: [
-        { vendorId: this.VID, productId: this.PID, usagePage: this.USAGE_PAGE },
-        { vendorId: this.VID, productId: this.PID }
+        { vendorId: this.VID, productId: this.PID, usagePage: this.USAGE_PAGE }
       ]
     });
 
@@ -60,14 +59,11 @@ class K100HidController {
   }
 
   _pickInterface(devices) {
-    return (
-      devices.find(
-        (d) =>
-          d.vendorId === this.VID &&
-          d.productId === this.PID &&
-          d.collections?.some((c) => c.usagePage === this.USAGE_PAGE)
-      ) ||
-      devices.find((d) => d.vendorId === this.VID && d.productId === this.PID)
+    return devices.find(
+      (d) =>
+        d.vendorId === this.VID &&
+        d.productId === this.PID &&
+        d.collections?.some((c) => c.usagePage === this.USAGE_PAGE)
     );
   }
 
@@ -88,8 +84,13 @@ class K100HidController {
       }
     });
 
-    this.setStatus(true, `${this.device.productName || "Durgod K100"} (MI_02)`);
-    this.log(`Connected to ${this.device.productName || "Durgod K100"} [0416:7372]`, "ok");
+    const col =
+      this.device.collections?.find((c) => c.usagePage === this.USAGE_PAGE) ||
+      this.device.collections?.[0];
+    const up = col ? `0x${col.usagePage.toString(16)}` : "unknown";
+
+    this.setStatus(true, `${this.device.productName || "Durgod K100"} (${up})`);
+    this.log(`Connected to ${this.device.productName || "Durgod K100"} [0416:7372] UsagePage=${up}`, "ok");
   }
 
   async disconnect() {
@@ -158,14 +159,19 @@ class K100HidController {
       return hexPreview;
     }
 
-    // Report ID 0x00 is passed as first argument to sendReport
     await this.device.sendReport(0x00, pkt);
-    this.log(`Flashed ${keys.length} key(s) | AP=${settings.ap.toFixed(1)}mm RT=${settings.rtEnabled ? `${settings.rtPress.toFixed(1)}/${settings.rtRelease.toFixed(1)}mm` : "OFF"}`, "ok");
+    this.log(
+      `Flashed ${keys.length} key(s) | AP=${settings.ap.toFixed(1)}mm RT=${
+        settings.rtEnabled
+          ? `${settings.rtPress.toFixed(1)}/${settings.rtRelease.toFixed(1)}mm`
+          : "OFF"
+      }`,
+      "ok"
+    );
     return hexPreview;
   }
 
   async flashProfile(keyMap, keyConfigs) {
-    // Group keys with identical switch settings to minimize USB packets
     const buckets = new Map();
     for (const k of keyMap) {
       const cfg = keyConfigs[k.id];
