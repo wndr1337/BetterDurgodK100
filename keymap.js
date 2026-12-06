@@ -53,7 +53,7 @@ const K100_KEYMAP = [
   { id: "P",     label: "P",     x: 2, y: 10, w: 1.0,  row: 2.2, col: 10.5 },
   { id: "LBrk",  label: "[",     x: 2, y: 11, w: 1.0,  row: 2.2, col: 11.5 },
   { id: "RBrk",  label: "]",     x: 2, y: 12, w: 1.0,  row: 2.2, col: 12.5 },
-  { id: "BSlsh", label: "\",    x: 2, y: 14, w: 1.5,  row: 2.2, col: 13.5 },
+  { id: "BSlsh", label: "\\",    x: 2, y: 14, w: 1.5,  row: 2.2, col: 13.5 },
   { id: "Del",   label: "DEL",   x: 2, y: 15, w: 1.0,  row: 2.2, col: 15.25 },
   { id: "End",   label: "END",   x: 2, y: 16, w: 1.0,  row: 2.2, col: 16.25 },
   { id: "PgDn",  label: "PGDN",  x: 2, y: 17, w: 1.0,  row: 2.2, col: 17.25 },
