@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>K100 Utility — WebHID Magnetic Switch Configurator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">K100 HE</span>
+      <div>
+        <span class="brand-title">K100 Utility</span>
+        <span class="brand-sub">WebHID Configurator · 0416:7372</span>
+      </div>
+    </div>
+
+    <div class="profile-bar" id="profileBar">
+      <button class="profile-btn active" data-preset="cs2">CS2 / Valorant</button>
+      <button class="profile-btn" data-preset="typing">Typing (2.0mm)</button>
+      <button class="profile-btn" data-preset="hairtrigger">Hair-Trigger (0.1mm)</button>
+      <button class="profile-btn" data-preset="custom">Custom Saved</button>
+    </div>
+
+    <div class="topbar-controls">
+      <button class="btn btn-sm" id="btnExport" title="Export profile JSON">Export JSON</button>
+      <button class="btn btn-sm" id="btnImport" title="Import profile JSON">Import</button>
+      <input type="file" id="fileImport" accept=".json" style="display:none" />
+
+      <div class="status-pill" id="statusPill">
+        <span class="status-dot"></span>
+        <span id="statusText">Disconnected</span>
+      </div>
+
+      <button class="btn btn-primary" id="btnConnect">Connect K100</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Interactive Keyboard Canvas -->
+    <section class="keyboard-stage">
+      <div class="stage-header">
+        <div class="selection-tools">
+          <button class="btn btn-sm" id="selWasd">WASD</button>
+          <button class="btn btn-sm" id="selFps">FPS Core (WASD + Shift/Ctrl/Space)</button>
+          <button class="btn btn-sm" id="selAll">Select All (87)</button>
+          <button class="btn btn-sm" id="selNone">Clear</button>
+          <span class="selection-count">Selected: <strong id="selCount">0</strong> keys · Tip: drag mouse across keys to lasso-select</span>
+        </div>
+
+        <div class="selection-tools">
+          <label style="font-size:12px;color:var(--text-muted);display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="chkInstantApply" checked />
+            Instant hardware sync on slider release
+          </label>
+        </div>
+      </div>
+
+      <div class="board-wrapper" id="boardWrapper">
+        <div class="keyboard-chassis" id="keyboardChassis"></div>
+      </div>
+    </section>
+
+    <!-- Bottom 3-Column Wootility-Style Panel -->
+    <section class="config-grid">
+      <!-- Column 1: Switch Travel Visualizer -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Switch Travel</span>
+        </div>
+        <div class="switch-viz">
+          <div class="switch-scale">
+            <span>0.0 mm</span>
+            <span>1.0 mm</span>
+            <span>2.0 mm</span>
+            <span>3.0 mm</span>
+            <span>4.0 mm</span>
+          </div>
+          <div class="switch-housing">
+            <div class="switch-stem" id="vizStem"></div>
+            <div class="switch-rt-band" id="vizRtBand"></div>
+            <div class="switch-ap-line" id="vizApLine"></div>
+          </div>
+          <div class="switch-readout">
+            <div class="readout-item">
+              <div class="readout-label">Actuation</div>
+              <div class="readout-val" id="vizApText">0.2 mm</div>
+            </div>
+            <div class="readout-item">
+              <div class="readout-label">RT Press</div>
+              <div class="readout-val cyan" id="vizRtPressText">0.1 mm</div>
+            </div>
+            <div class="readout-item">
+              <div class="readout-label">RT Release</div>
+              <div class="readout-val cyan" id="vizRtRelText">0.1 mm</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Column 2: Actuation Point -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Actuation Point</span>
+        </div>
+        <p class="card-desc">
+          Sets the physical travel distance required to register a keypress. Lower values give faster response; higher values prevent accidental presses.
+        </p>
+
+        <div class="slider-block">
+          <div class="slider-row">
+            <span class="slider-name">Actuation Depth</span>
+            <span class="slider-value-box"><span id="valAp">0.2</span> mm</span>
+          </div>
+          <input type="range" id="sliderAp" min="0.1" max="4.0" step="0.1" value="0.2" />
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-dim);">
+            <span>0.1 mm (Fastest)</span>
+            <span>2.0 mm (Standard)</span>
+            <span>4.0 mm (Bottom)</span>
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button class="btn btn-sm" id="quickAp02">0.2 mm</button>
+          <button class="btn btn-sm" id="quickAp10">1.0 mm</button>
+          <button class="btn btn-sm" id="quickAp20">2.0 mm</button>
+        </div>
+      </div>
+
+      <!-- Column 3: Rapid Trigger -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Rapid Trigger</span>
+          <label class="toggle" title="Toggle Rapid Trigger">
+            <input type="checkbox" id="chkRt" checked />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        <p class="card-desc">
+          Dynamically resets and re-triggers the switch the instant you lift or press your finger by the configured delta—essential for counter-strafing.
+        </p>
+
+        <div id="rtControls" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="slider-block">
+            <div class="slider-row">
+              <span class="slider-name">Press Sensitivity (Down)</span>
+              <span class="slider-value-box cyan"><span id="valRtPress">0.1</span> mm</span>
+            </div>
+            <input type="range" class="cyan-slider" id="sliderRtPress" min="0.1" max="2.0" step="0.1" value="0.1" />
+          </div>
+
+          <div class="slider-block">
+            <div class="slider-row">
+              <span class="slider-name">Release Sensitivity (Up)</span>
+              <span class="slider-value-box cyan"><span id="valRtRelease">0.1</span> mm</span>
+            </div>
+            <input type="range" class="cyan-slider" id="sliderRtRelease" min="0.1" max="2.0" step="0.1" value="0.1" />
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button class="btn btn-primary" id="btnApplySelected">Apply to Selected</button>
+          <button class="btn" id="btnFlashAll">Flash Full Profile</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="log-bar">
+      <span id="logText">Ready. Close official DURGOD software before connecting over WebHID.</span>
+      <span>Protocol: 01 21 00 00 00 18 0D · 64B</span>
+    </div>
+  </main>
+
+  <div class="lasso-box" id="lassoBox"></div>
+
+  <script src="keymap.js"></script>
+  <script src="hid-protocol.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
