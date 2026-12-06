@@ -8,6 +8,8 @@ class K100HidController {
     this.VID = 0x0416;
     this.PID = 0x7372;
     this.USAGE_PAGE = 0xff1b;
+    this.transportMode = "output"; // "output" | "feature"
+    this.reportId = 0x00;
   }
 
   log(msg, type = "info") {
@@ -43,7 +45,6 @@ class K100HidController {
       throw new Error("WebHID is not supported in this browser. Use Chrome, Edge, or Brave.");
     }
 
-    // Strict filter for Durgod K100 MI_02 vendor collection (UsagePage 0xFF1B)
     const devices = await navigator.hid.requestDevice({
       filters: [
         { vendorId: this.VID, productId: this.PID, usagePage: this.USAGE_PAGE }
@@ -89,8 +90,25 @@ class K100HidController {
       this.device.collections?.[0];
     const up = col ? `0x${col.usagePage.toString(16)}` : "unknown";
 
+    console.log("[K100 HID] Collections:", this.device.collections);
+
+    // Detect whether the firmware exposes Output or Feature reports and grab the exact reportId
+    if (col?.outputReports?.length > 0) {
+      this.transportMode = "output";
+      this.reportId = col.outputReports[0].reportId ?? 0x00;
+    } else if (col?.featureReports?.length > 0) {
+      this.transportMode = "feature";
+      this.reportId = col.featureReports[0].reportId ?? 0x00;
+    } else {
+      this.transportMode = "output";
+      this.reportId = 0x00;
+    }
+
     this.setStatus(true, `${this.device.productName || "Durgod K100"} (${up})`);
-    this.log(`Connected to ${this.device.productName || "Durgod K100"} [0416:7372] UsagePage=${up}`, "ok");
+    this.log(
+      `Connected [0416:7372] UsagePage=${up} | mode=${this.transportMode} id=0x${this.reportId.toString(16)}`,
+      "ok"
+    );
   }
 
   async disconnect() {
@@ -101,15 +119,6 @@ class K100HidController {
     this.setStatus(false, "Disconnected");
   }
 
-  /**
-   * Builds a 64-byte switch configuration packet:
-   * Header: 01 21 00 00 00 18 0D
-   * Bytes 7..28: Key bitmask (bitIndex = y * 8 + x)
-   * Byte 29: Actuation Point (1..40 => 0.1..4.0 mm)
-   * Byte 30: Reset Floor (0x13 = 19)
-   * Byte 31: Rapid Trigger Press (1..20 => 0.1..2.0 mm)
-   * Byte 32: Rapid Trigger Release (1..20 => 0.1..2.0 mm)
-   */
   buildSwitchPacket(keys, settings) {
     const pkt = new Uint8Array(64);
     pkt.set([0x01, 0x21, 0x00, 0x00, 0x00, 0x18, 0x0d], 0);
@@ -159,9 +168,21 @@ class K100HidController {
       return hexPreview;
     }
 
-    await this.device.sendReport(0x00, pkt);
+    try {
+      if (this.transportMode === "feature") {
+        await this.device.sendFeatureReport(this.reportId, pkt);
+      } else {
+        await this.device.sendReport(this.reportId, pkt);
+      }
+    } catch (err) {
+      // Fallback: if Output report is rejected by Chromium HID layer, retry as Feature report
+      this.log(`Primary send (${this.transportMode}) failed (${err.message}), trying Feature report...`, "warn");
+      this.transportMode = "feature";
+      await this.device.sendFeatureReport(this.reportId, pkt);
+    }
+
     this.log(
-      `Flashed ${keys.length} key(s) | AP=${settings.ap.toFixed(1)}mm RT=${
+      `Flashed ${keys.length} key(s) [${this.transportMode}] | AP=${settings.ap.toFixed(1)}mm RT=${
         settings.rtEnabled
           ? `${settings.rtPress.toFixed(1)}/${settings.rtRelease.toFixed(1)}mm`
           : "OFF"
