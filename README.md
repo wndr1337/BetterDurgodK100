@@ -6,6 +6,8 @@ No background services, no `witmodSdk.dll`, no installation required — works d
 
 ## Features
 
+<img width="1885" height="908" alt="image" src="https://github.com/user-attachments/assets/1bc960df-13e5-4e79-a112-048be03839cb" />
+
 - **Direct WebHID Protocol (`MI_02`, UsagePage `0xFF1B`)**: Communicates directly with the keyboard's magnetic switch controller via 64-byte HID reports.
 - **Full 87-Key ANSI TKL Layout**: Complete reverse-engineered matrix mapping (`x: 0..5, y: 0..17`) with live per-key badges showing Actuation Point and Rapid Trigger state.
 - **Wootility-Style Selection**:
